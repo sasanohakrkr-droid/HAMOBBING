@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0e14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="HAMOBBING">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>HAMOBBING</title>
+
+  <!-- App Icon: Nyaara (icon.png + auto pixel fallback) -->
+  <link id="app-favicon" rel="icon" type="image/png" href="icon.png">
+  <link id="app-touch-icon" rel="apple-touch-icon" sizes="180x180" href="icon.png">
+  <script>
+  (function setupNyaaraIcon() {
+    const probe = new Image();
+    probe.onerror = () => {
+      const c = document.createElement('canvas');
+      c.width = 180; c.height = 180;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const pal = {
+        '.':'#1a1b24','B':'#333847','K':'#16161d','E':'#422730',
+        'G':'#f5b82e','Y':'#ffcb3d','O':'#e85d1a','R':'#a81c24','P':'#d96b78'
+      };
+      const rows = [
+        'BBBBBBBBBBBBBBBB','B....G.GG.G....B','B....GGGGGG....B','B..KKGGGGGGKK..B',
+        'B..KEKKKKKKEK..B','B.OKKKKKKKKKKO.B','BOYKYYKKKKYYKYOB','B.OKKKKKKKKKKO.B',
+        'B..KKKKPPKKKK..B','B...KKKKKKKK...B','B..KRRRRRRRRK..B','B.KKRGRRRRGRKK.B',
+        'B..KRKKKKKKRK..B','B..RKKKKKKKKR..B','B..RKKKKKKKKR..B','BBBBBBBBBBBBBBBB'
+      ];
+      const s = 180 / 16;
+      rows.forEach((r, y) => {
+        for (let x = 0; x < 16; x++) {
+          ctx.fillStyle = pal[r[x]] || '#1a1b24';
+          ctx.fillRect(Math.floor(x * s), Math.floor(y * s), Math.ceil(s), Math.ceil(s));
+        }
+      });
+      const url = c.toDataURL('image/png');
+      const fav = document.getElementById('app-favicon');
+      const touch = document.getElementById('app-touch-icon');
+      if (fav) fav.href = url;
+      if (touch) touch.href = url;
+    };
+    probe.src = 'icon.png';
+  })();
+  </script>
+
+  <!-- Typography: Cinzel / Oswald / Shippori Mincho -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Oswald:wght@500;600;700&family=Shippori+Mincho:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Live 64bit 3D Canvas (Title / Home / Battle shared) -->
+    <canvas id="game-canvas"></canvas>
+    <div id="vignette-layer" aria-hidden="true"></div>
+
+    <!-- 1. TITLE SCREEN -->
+    <section id="screen-title" class="screen active" role="button" tabindex="0" aria-label="TAP TO START">
+      <div class="title-crest">
+        <h1 class="brand-logo">HAMOBBING</h1>
+      </div>
+      <div class="title-footer">
+        <span class="tap-prompt">TAP TO START</span>
+      </div>
+    </section>
+
+    <!-- 2. HOME SCREEN -->
+    <section id="screen-home" class="screen">
+      <header class="home-header">
+        <div class="home-brand">HAMOBBING</div>
+        <div class="home-status">
+          <button id="btn-home-hero-badge" class="status-pill" data-open-modal="hero" type="button">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M12 2L4 5v6c0 5.2 3.4 9.9 8 11 4.6-1.1 8-5.8 8-11V5l-8-3zm0 4.2l4 1.5v3.3c0 3.2-1.8 6.2-4 7.3-2.2-1.1-4-4.1-4-7.3V7.7l4-1.5z"/></svg>
+            <span id="home-hero-name" class="jp-label">不動の勇者</span>
+          </button>
+          <div class="status-pill seed-pill">
+            <svg class="ico ico-seed" viewBox="0 0 24 24"><path d="M12 2C8.5 6.2 6.5 10.2 6.5 13.8 6.5 17.8 9 21 12 22c3-1 5.5-4.2 5.5-8.2C17.5 10.2 15.5 6.2 12 2zm0 4.5c1.5 2.4 2.5 4.8 2.5 7.3 0 2.1-1 4-2.5 4.8-1.5-.8-2.5-2.7-2.5-4.8 0-2.5 1-4.9 2.5-7.3z"/></svg>
+            <span id="home-seed-bank" class="num">0</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="mode-stack">
+        <button class="mode-plate" data-mode="casual" type="button">
+          <div class="plate-accent casual"></div>
+          <div class="plate-main">
+            <span class="plate-title en-title">RANDOM CASUAL</span>
+            <div class="plate-meta">
+              <span class="meta-key">BEST</span>
+              <span id="best-casual" class="meta-val num">0</span>
+            </div>
+          </div>
+          <div id="rank-casual" class="rank-crest rank-none">-</div>
+        </button>
+
+        <button class="mode-plate" data-mode="score" type="button">
+          <div class="plate-accent score"></div>
+          <div class="plate-main">
+            <span class="plate-title en-title">SCORE ATTACK</span>
+            <div class="plate-meta">
+              <span class="meta-key">BEST</span>
+              <span id="best-score" class="meta-val num">0</span>
+            </div>
+          </div>
+          <div id="rank-score" class="rank-crest rank-none">-</div>
+        </button>
+
+        <button class="mode-plate" data-mode="hard" type="button">
+          <div class="plate-accent hard"></div>
+          <div class="plate-main">
+            <span class="plate-title jp-title">高難易度</span>
+            <div class="plate-meta">
+              <span class="meta-key">BEST</span>
+              <span id="best-hard" class="meta-val num">0</span>
+            </div>
+          </div>
+          <div id="rank-hard" class="rank-crest rank-none">-</div>
+        </button>
+      </main>
+
+      <nav class="home-dock" aria-label="MAIN MENU">
+        <button class="dock-btn" data-open-modal="hero" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M5 16L3 6l5.5 4L12 4l3.5 6L21 6l-2 10H5zm1 3h12v2H6v-2z"/></svg>
+          <span class="jp-label">勇者</span>
+        </button>
+        <button class="dock-btn" data-open-modal="map" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M15 5.1L9 3 3 5.02v15.48l6-2.1 6 2.1 6-2.02V3l-6 2.1zM9 5.11l4 1.4v12.38l-4-1.4V5.11z"/></svg>
+          <span class="en-label">MAP</span>
+        </button>
+        <button class="dock-btn" data-open-modal="ranking" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0011 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 003.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
+          <span class="en-label">RANKING</span>
+        </button>
+        <button class="dock-btn" data-open-modal="assets" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          <span class="jp-label">素材</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- 3. BATTLE HUD -->
+    <section id="screen-battle" class="screen">
+      <header class="battle-top">
+        <div class="battle-left">
+          <span id="hud-mode-tag" class="hud-tag">CASUAL</span>
+          <span id="hud-map-name" class="hud-map jp-label">暗黒城の正門</span>
+        </div>
+
+        <div class="battle-center">
+          <div id="hud-timer" class="hud-timer num">02:00</div>
+          <div class="boss-gauge-wrap">
+            <div id="hud-boss-bar" class="boss-gauge-fill"></div>
+            <span id="hud-boss-label" class="boss-gauge-text">NYAARA</span>
+          </div>
+        </div>
+
+        <div class="battle-right">
+          <div class="score-box">
+            <span class="score-key">SCORE</span>
+            <span id="hud-score" class="score-val num">0</span>
+          </div>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="PAUSE">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Emergency Interrupt -->
+      <button id="hud-alert" class="alert-banner hidden" type="button">
+        <span class="alert-badge">ALERT</span>
+        <span id="hud-alert-text" class="alert-text jp-label">急襲を撃ち落とせ</span>
+        <span id="hud-alert-time" class="alert-time num">3.0</span>
+      </button>
+
+      <!-- Non-stop 3 Choice Cards -->
+      <div id="hud-cards" class="card-tray hidden"></div>
+
+      <!-- Battle Bottom Controls -->
+      <footer id="hud-bottom" class="battle-bottom">
+        <div class="battle-seed-bar">
+          <div class="seed-readout">
+            <svg class="ico ico-seed" viewBox="0 0 24 24"><path d="M12 2C8.5 6.2 6.5 10.2 6.5 13.8 6.5 17.8 9 21 12 22c3-1 5.5-4.2 5.5-8.2C17.5 10.2 15.5 6.2 12 2z"/></svg>
+            <span id="hud-seeds" class="num">0</span>
+          </div>
+          <div class="army-readout">
+            <span class="army-key">ALLY</span>
+            <span id="hud-ally-count" class="num">0</span>
+            <span class="army-sep">/</span>
+            <span class="army-key">FOE</span>
+            <span id="hud-foe-count" class="num">0</span>
+          </div>
+        </div>
+
+        <div class="facility-grid">
+          <button id="btn-fac-nest" class="fac-btn" data-fac="nest" type="button">
+            <div class="fac-head">
+              <span class="fac-name jp-label">巣穴</span>
+              <span id="fac-lv-nest" class="fac-lv num">LV 1</span>
+            </div>
+            <div class="fac-cost num" id="fac-cost-nest">20</div>
+          </button>
+
+          <button id="btn-fac-forge" class="fac-btn" data-fac="forge" type="button">
+            <div class="fac-head">
+              <span class="fac-name jp-label">鍛冶</span>
+              <span id="fac-lv-forge" class="fac-lv num">LV 1</span>
+            </div>
+            <div class="fac-cost num" id="fac-cost-forge">25</div>
+          </button>
+
+          <button id="btn-fac-shrine" class="fac-btn" data-fac="shrine" type="button">
+            <div class="fac-head">
+              <span class="fac-name jp-label">祠</span>
+              <span id="fac-lv-shrine" class="fac-lv num">LV 1</span>
+            </div>
+            <div class="fac-cost num" id="fac-cost-shrine">30</div>
+          </button>
+        </div>
+      </footer>
+
+      <!-- Replay Controls -->
+      <footer id="hud-replay-bar" class="replay-bar hidden">
+        <span class="replay-pill">REPLAY</span>
+        <button id="btn-replay-speed" class="iron-btn sm num" type="button">1x</button>
+        <button id="btn-replay-exit" class="iron-btn sm danger" type="button">END</button>
+      </footer>
+
+      <!-- Pause Overlay -->
+      <div id="overlay-pause" class="sub-overlay hidden">
+        <div class="iron-panel pause-panel">
+          <h2 class="panel-title">PAUSE</h2>
+          <div class="panel-actions">
+            <button id="btn-resume" class="iron-btn primary" type="button">RESUME</button>
+            <button id="btn-pause-retry" class="iron-btn" type="button">RETRY</button>
+            <button id="btn-pause-home" class="iron-btn danger" type="button">HOME</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. RESULT SCREEN -->
+    <section id="screen-result" class="screen">
+      <div class="iron-panel result-panel">
+        <div id="res-banner" class="result-banner">VICTORY</div>
+        <div id="res-rank" class="result-rank rank-gold">GOLD</div>
+        <div id="res-record" class="record-badge hidden">NEW RECORD</div>
+
+        <div class="result-score-block">
+          <span class="result-score-key">SCORE</span>
+          <span id="res-score" class="result-score-val num">0</span>
+        </div>
+
+        <div id="res-breakdown" class="result-breakdown"></div>
+
+        <div class="result-reward">
+          <span class="reward-key">SEEDS</span>
+          <span id="res-seeds" class="reward-val num">+0</span>
+        </div>
+
+        <div class="panel-actions row">
+          <button id="btn-result-retry" class="iron-btn primary" type="button">RETRY</button>
+          <button id="btn-result-home" class="iron-btn" type="button">HOME</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. MODALS -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <!-- HERO / GACHA MODAL -->
+      <div id="modal-hero" class="iron-modal hidden">
+        <header class="modal-head">
+          <h2 class="modal-title jp-label">勇者 <span class="en-sub">CAPYBARA</span></h2>
+          <button class="modal-close" data-close-modal type="button" aria-label="CLOSE">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <div class="gacha-strip">
+            <div class="gacha-bank">
+              <span class="meta-key">SEEDS</span>
+              <span id="modal-seed-bank" class="num">0</span>
+            </div>
+            <button id="btn-gacha-pull" class="iron-btn primary sm" type="button">GACHA <span class="num">100</span></button>
+          </div>
+          <div id="gacha-result-box" class="gacha-result hidden"></div>
+          <div id="hero-skin-grid" class="skin-grid"></div>
+        </div>
+      </div>
+
+      <!-- 20 MAPS MODAL -->
+      <div id="modal-map" class="iron-modal hidden">
+        <header class="modal-head">
+          <h2 class="modal-title">MAP <span id="map-clear-count" class="num en-sub">0 / 20</span></h2>
+          <button class="modal-close" data-close-modal type="button" aria-label="CLOSE">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <div id="map-list" class="map-grid"></div>
+        </div>
+      </div>
+
+      <!-- RANKING & TOP4 REPLAY MODAL -->
+      <div id="modal-ranking" class="iron-modal hidden">
+        <header class="modal-head">
+          <h2 class="modal-title">RANKING</h2>
+          <button class="modal-close" data-close-modal type="button" aria-label="CLOSE">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <div class="tab-row">
+            <button class="tab-btn active" data-rank-tab="casual" type="button">CASUAL</button>
+            <button class="tab-btn" data-rank-tab="score" type="button">SCORE</button>
+            <button class="tab-btn" data-rank-tab="hard" type="button">高難易度</button>
+          </div>
+          <div id="ranking-list" class="ranking-list"></div>
+        </div>
+      </div>
+
+      <!-- ASSETS OVERRIDE MODAL -->
+      <div id="modal-assets" class="iron-modal hidden">
+        <header class="modal-head">
+          <h2 class="modal-title jp-label">素材</h2>
+          <button class="modal-close" data-close-modal type="button" aria-label="CLOSE">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </header>
+        <div class="modal-body">
+          <div id="asset-list" class="asset-list"></div>
+          <div class="modal-foot-actions">
+            <button id="btn-assets-reset" class="iron-btn danger sm" type="button">RESET</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="render.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
