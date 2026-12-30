@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAMOBBING Balance Simulator</title>
+<style>
+  :root {
+    --bg: #0e1118;
+    --panel: #161b26;
+    --border: #2a3347;
+    --text: #e8ecf5;
+    --muted: #8b97b0;
+    --gold: #f2c14e;
+    --cyan: #5ce1ff;
+    --red: #ff5c6c;
+    --green: #42d488;
+    --orange: #ff9c47;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.45;
+  }
+  h1 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    letter-spacing: 0.04em;
+    color: var(--gold);
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn.active {
+    border-color: var(--gold);
+    background: #282214;
+    color: var(--gold);
+  }
+  .btn.primary {
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  @media (min-width: 900px) {
+    .grid { grid-template-columns: 340px 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: var(--cyan);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ctrl {
+    margin-bottom: 9px;
+  }
+  .ctrl-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  .ctrl-head .val {
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    color: var(--gold);
+    font-weight: 700;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--gold);
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .kpi {
+    background: #10141e;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 800;
+    margin: 2px 0;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+  }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .b-ok   { background: rgba(66,212,136,0.18); color: var(--green); }
+  .b-warn { background: rgba(242,193,78,0.20); color: var(--gold); }
+  .b-bad  { background: rgba(255,92,108,0.20); color: var(--red); }
+  canvas {
+    width: 100%;
+    height: 250px;
+    display: block;
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted);
+    margin: 8px 0 12px;
+  }
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-top: 8px;
+  }
+  th, td {
+    border-bottom: 1px solid var(--border);
+    padding: 7px 6px;
+    text-align: right;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .formula-box {
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 11px;
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #b7c4dd;
+    white-space: pre-wrap;
+    margin-bottom: 10px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 150px;
+    background: #0b0e14;
+    color: #9ceeff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+
+<h1>HAMOBBING 難易度シミュレータ（S字カーブ &amp; 3段階Bot検証）</h1>
+
+<div class="bar">
+  <button class="btn" data-preset="casual">CASUAL (150s)</button>
+  <button class="btn" data-preset="score">SCORE (180s)</button>
+  <button class="btn active" data-preset="hard">げきむず (300s)</button>
+  <button class="btn primary" id="btn-rerun">40戦Bot再シミュレーション</button>
+</div>
+
+<div class="grid">
+  <!-- LEFT: PARAMETERS -->
+  <div class="card">
+    <h2>パラメータ調整</h2>
+    <div id="controls"></div>
+    <div class="formula-box" id="formula-live"></div>
+  </div>
+
+  <!-- RIGHT: SCORECARD & CHARTS -->
+  <div>
+    <div class="kpi-grid" id="kpis"></div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <h2>時間 vs 要求DPS と 3段階プレイヤー火力</h2>
+      <canvas id="chart-dps" width="760" height="260"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:rgba(255,92,108,0.45)"></i>雑魚流入HP/秒</span>
+        <span><i class="dot" style="background:#ff9c47"></i>中ボス込み負荷</span>
+        <span><i class="dot" style="background:#ff5c6c"></i>雑プレイDPS</span>
+        <span><i class="dot" style="background:#f2c14e"></i>中級プレイDPS</span>
+        <span><i class="dot" style="background:#5ce1ff"></i>最適プレイDPS</span>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;">
+      <h2>3段階Bot 40戦結果（クリア率・惜敗ライン）</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>プレイヤー層</th>
+            <th>クリア率</th>
+            <th>平均決着秒</th>
+            <th>敗北時ボス残HP</th>
+            <th>判定</th>
+          </tr>
+        </thead>
+        <tbody id="bot-table"></tbody>
+      </table>
+      <div style="margin-top:10px;">
+        <canvas id="chart-boss" width="760" height="210"></canvas>
+        <div class="legend" style="margin-bottom:0;">
+          <span><i class="dot" style="background:#ff5c6c"></i>雑プレイ：ボス残HP%</span>
+          <span><i class="dot" style="background:#f2c14e"></i>中級プレイ：ボス残HP%</span>
+          <span><i class="dot" style="background:#5ce1ff"></i>最適プレイ：ボス残HP%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>data.js 用コピペ出力</span>
+        <button class="btn primary" id="btn-copy">コピー</button>
+      </h2>
+      <textarea id="export-box" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const PRESETS = {
+    casual: {
+      id: 'casual', duration: 150, enemyHpMul: 1.00, hpGrowth: 0.95,
+      enemyAtkMul: 0.95, atkGrowth: 0.35, spawnMin: 0.55, spawnMax: 1.35,
+      curveGamma: 1.50, bossHpMul: 1.20, mapBossMul: 1.00, isHard: false
+    },
+    score: {
+      id: 'score', duration: 180, enemyHpMul: 1.30, hpGrowth: 1.30,
+      enemyAtkMul: 1.15, atkGrowth: 0.45, spawnMin: 0.65, spawnMax: 1.95,
+      curveGamma: 1.60, bossHpMul: 1.75, mapBossMul: 1.00, isHard: false
+    },
+    hard: {
+      id: 'hard', duration: 300, enemyHpMul: 1.85, hpGrowth: 1.80,
+      enemyAtkMul: 1.35, atkGrowth: 0.55, spawnMin: 0.75, spawnMax: 2.85,
+      curveGamma: 1.65, bossHpMul: 2.85, mapBossMul: 1.25, isHard: true
+    }
+  };
+
+  // Weighted base enemy stats matching data.js
+  const AVG_MOB_HP  = (44 * 74 + 30 * 54 + 26 * 90) / 100; // 72.16
+  const AVG_MOB_ATK = (44 * 11 + 30 * 13 + 26 * 15) / 100; // 12.64
+  const BOSS_BASE_HP = 2800;
+
+  let cfg = Object.assign({}, PRESETS.hard);
+
+  const SLIDERS = [
+    { key: 'duration',    label: '試合時間 T (秒)',         min: 90,   max: 420, step: 15 },
+    { key: 'curveGamma',  label: 'S字の鋭さ γ',             min: 1.0,  max: 2.6, step: 0.05 },
+    { key: 'enemyHpMul',  label: '基礎HP倍率 H0',           min: 0.7,  max: 3.0, step: 0.05 },
+    { key: 'hpGrowth',    label: '終盤HP伸び幅 g_hp',       min: 0.3,  max: 3.2, step: 0.05 },
+    { key: 'enemyAtkMul', label: '基礎ATK倍率 A0',          min: 0.7,  max: 2.2, step: 0.05 },
+    { key: 'atkGrowth',   label: '終盤ATK伸び幅 g_atk',     min: 0.1,  max: 1.4, step: 0.05 },
+    { key: 'spawnMin',    label: '初期出現レート λ0 (/s)',  min: 0.3,  max: 1.5, step: 0.05 },
+    { key: 'spawnMax',    label: '最大出現レート λmax (/s)',min: 0.8,  max: 4.5, step: 0.05 },
+    { key: 'bossHpMul',   label: 'ボス追加HP倍率 B_hp',     min: 0.8,  max: 5.0, step: 0.05 },
+    { key: 'mapBossMul',  label: 'マップ補正 (MAP20=1.25)', min: 1.0,  max: 1.5, step: 0.05 }
+  ];
+
+  function smoothCurve(p, gamma) {
+    const c = Math.max(0, Math.min(1, p));
+    if (c <= 0) return 0;
+    if (c >= 1) return 1;
+    const a = Math.pow(c, gamma);
+    const b = Math.pow(1 - c, gamma);
+    return a / (a + b);
+  }
+
+  function evalCurve(c, t) {
+    const p = Math.max(0, Math.min(1, t / Math.max(1, c.duration)));
+    const s = smoothCurve(p, c.curveGamma);
+    return {
+      p, s,
+      hpMul: c.enemyHpMul * (1 + c.hpGrowth * s),
+      atkMul: c.enemyAtkMul * (1 + c.atkGrowth * s),
+      spawnRate: c.spawnMin + (c.spawnMax - c.spawnMin) * s
+    };
+  }
+
+  function getMidBosses(c) {
+    if (c.isHard) {
+      return [
+        { time: 45,  baseHp: 640 },
+        { time: 95,  baseHp: 780 },
+        { time: 150, baseHp: 640 + 780 },
+        { time: 210, baseHp: 640 * 2 + 780 },
+        { time: 260, baseHp: 780 * 2 }
+      ];
+    }
+    return [
+      { time: Math.round(c.duration * 0.30), baseHp: 640 },
+      { time: Math.round(c.duration * 0.64), baseHp: 780 }
+    ];
+  }
+
+  // Empirical Player DPS & Army HP/s models calibrated to HAMOBBING mechanics
+  function evalPlayerTier(tier, t, dur) {
+    const p = Math.max(0, Math.min(1, t / Math.max(1, dur)));
+    const ramp = Math.pow(p, 0.85);
+    if (tier === 'sloppy') {
+      // Minimal towers, no dancing, ignores gates/alerts, weak healing
+      return {
+        dps: 95 + 285 * ramp,
+        hpSupply: 55 + 115 * ramp,
+        defMul: 0.94
+      };
+    }
+    if (tier === 'mid') {
+      // Basic wheel + 3-4 towers Rank 2-3, occasional gates & alerts
+      return {
+        dps: 115 + 840 * Math.pow(p, 0.92),
+        hpSupply: 70 + 275 * ramp,
+        defMul: 0.72
+      };
+    }
+    // Optimal: Wheel turbo, Dance Rank 4-5, Drum+Onsen+Ice+Arrow/Cannon, Blue gates, All Alerts
+    return {
+      dps: 135 + 1780 * Math.pow(p, 0.95),
+      hpSupply: 85 + 520 * ramp,
+      defMul: 0.50
+    };
+  }
+
+  function runBotTrials(c, tier, trials) {
+    const dur = c.duration;
+    const bossMaxHp = Math.round(BOSS_BASE_HP * c.enemyHpMul * c.bossHpMul * c.mapBossMul);
+    const mids = getMidBosses(c);
+    let wins = 0;
+    let totalEndSec = 0;
+    let failBossPctSum = 0;
+    let failCount = 0;
+    const avgBossCurve = new Array(dur + 1).fill(0);
+
+    // Deterministic seeded PRNG for consistent comparisons
+    let seed = (tier === 'sloppy' ? 101 : (tier === 'mid' ? 202 : 303)) + Math.round(c.enemyHpMul * 100);
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    for (let tr = 0; tr < trials; tr++) {
+      // Card / gate / crit variance per run (~ +-14%)
+      const luck = 0.86 + rand() * 0.28;
+      let bossHp = bossMaxHp;
+      let nestHp = 100;
+      let mobBacklogHp = 0;
+      let bossPhase = 1;
+      let endedSec = dur;
+      let won = false;
+
+      for (let t = 0; t <= dur; t++) {
+        avgBossCurve[t] += Math.max(0, bossHp / bossMaxHp) * 100;
+        if (won || nestHp <= 0) continue;
+
+        const cv = evalCurve(c, t);
+        const pl = evalPlayerTier(tier, t, dur);
+
+        // Incoming mobs + midbosses + Hard boss escorts
+        let hpIn = AVG_MOB_HP * cv.hpMul * cv.spawnRate * (0.9 + rand() * 0.2);
+        for (let m = 0; m < mids.length; m++) {
+          if (mids[m].time === t) hpIn += mids[m].baseHp * cv.hpMul;
+        }
+        if (c.isHard && t > 0 && t % 17 === 0) {
+          hpIn += AVG_MOB_HP * cv.hpMul * (bossPhase >= 3 ? 3 : 2);
+        }
+
+        mobBacklogHp += hpIn;
+
+        // Estimate active enemy frontline attacking army
+        const avgMobNow = AVG_MOB_HP * cv.hpMul;
+        const activeFoes = Math.min(26, mobBacklogHp / Math.max(1, avgMobNow));
+        const enemyDps = activeFoes * AVG_MOB_ATK * cv.atkMul * pl.defMul * 0.95;
+
+        // Army attrition shrinks player DPS if enemyDps > hpSupply
+        const survRatio = Math.min(1, pl.hpSupply / Math.max(1, enemyDps));
+        const effDps = pl.dps * luck * (0.45 + 0.55 * survRatio);
+
+        // Clear mobs first, overflow damages boss
+        if (mobBacklogHp >= effDps) {
+          mobBacklogHp -= effDps;
+        } else {
+          const surplus = effDps - mobBacklogHp;
+          mobBacklogHp = 0;
+          bossHp -= surplus * 0.85;
+        }
+
+        // Boss rage escorts on Hard
+        if (c.isHard) {
+          const r = bossHp / bossMaxHp;
+          if (bossPhase === 1 && r <= 0.70) {
+            bossPhase = 2;
+            mobBacklogHp += 180 * cv.hpMul;
+          } else if (bossPhase === 2 && r <= 0.35) {
+            bossPhase = 3;
+            mobBacklogHp += 700 * cv.hpMul;
+          }
+        }
+
+        // Excess backlog breaches nest
+        const breachThreshold = avgMobNow * 9.5;
+        if (mobBacklogHp > breachThreshold) {
+          const leak = ((mobBacklogHp - breachThreshold) / Math.max(1, avgMobNow)) * 1.4;
+          nestHp -= leak;
+          mobBacklogHp = breachThreshold + (mobBacklogHp - breachThreshold) * 0.72;
+        }
+        if (tier === 'sloppy' && c.isHard && t > 20 && t % 28 === 0) {
+          nestHp -= 12; // missed ALERT penalty
+        }
+
+        if (bossHp <= 0) {
+          won = true;
+          bossHp = 0;
+          endedSec = t;
+        } else if (nestHp <= 0) {
+          nestHp = 0;
+          endedSec = t;
+        }
+      }
+
+      totalEndSec += endedSec;
+      if (won) {
+        wins++;
+      } else {
+        failCount++;
+        failBossPctSum += Math.max(0, (bossHp / bossMaxHp) * 100);
+      }
+    }
+
+    return {
+      winRate: (wins / trials) * 100,
+      avgEndSec: totalEndSec / trials,
+      avgFailBossPct: failCount ? (failBossPctSum / failCount) : 0,
+      bossCurve: avgBossCurve.map((v) => v / trials)
+    };
+  }
+
+  function renderControls() {
+    const box = document.getElementById('controls');
+    box.innerHTML = SLIDERS.map((s) => `
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <span>${s.label}</span>
+          <span class="val" id="val-${s.key}">${cfg[s.key]}</span>
+        </div>
+        <input type="range" id="in-${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${cfg[s.key]}">
+      </div>
+    `).join('');
+
+    SLIDERS.forEach((s) => {
+      const inp = document.getElementById(`in-${s.key}`);
+      inp.addEventListener('input', () => {
+        cfg[s.key] = Number(inp.value);
+        document.getElementById(`val-${s.key}`).textContent = cfg[s.key];
+        recomputeAll();
+      });
+    });
+  }
+
+  function drawDpsChart(series) {
+    const canvas = document.getElementById('chart-dps');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const pad = { l: 50, r: 16, t: 18, b: 28 };
+    const pw = W - pad.l - pad.r;
+    const ph = H - pad.t - pad.b;
+
+    ctx.clearRect(0, 0, W, H);
+
+    let maxY = 400;
+    for (let i = 0; i < series.length; i++) {
+      maxY = Math.max(maxY, series[i].burstReq, series[i].optDps);
+    }
+    maxY = Math.ceil(maxY / 200) * 200;
+
+    const xOf = (t) => pad.l + (t / cfg.duration) * pw;
+    const yOf = (v) => pad.t + ph - (v / maxY) * ph;
+
+    // Grid
+    ctx.strokeStyle = '#1f2636';
+    ctx.lineWidth = 1;
+    ctx.font = '11px monospace';
+    ctx.fillStyle = '#7e8ba6';
+    for (let k = 0; k <= 4; k++) {
+      const v = (maxY * k) / 4;
+      const y = yOf(v);
+      ctx.beginPath();
+      ctx.moveTo(pad.l, y);
+      ctx.lineTo(W - pad.r, y);
+      ctx.stroke();
+      ctx.fillText(Math.round(v), 6, y + 4);
+    }
+    const stepT = cfg.duration >= 240 ? 60 : 30;
+    for (let t = 0; t <= cfg.duration; t += stepT) {
+      const x = xOf(t);
+      ctx.beginPath();
+      ctx.moveTo(x, pad.t);
+      ctx.lineTo(x, H - pad.b);
+      ctx.stroke();
+      ctx.fillText(`${t}s`, x - 10, H - 8);
+    }
+
+    // Fill area: Base Mob Incoming HP/s
+    ctx.fillStyle = 'rgba(255, 92, 108, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(xOf(0), yOf(0));
+    series.forEach((pt) => ctx.lineTo(xOf(pt.t), yOf(pt.mobReq)));
+    ctx.lineTo(xOf(cfg.duration), yOf(0));
+    ctx.closePath();
+    ctx.fill();
+
+    // Burst Load (with Midbosses)
+    drawLine(ctx, series, xOf, yOf, 'burstReq', '#ff9c47', 1.6, []);
+    // Player 3 Tiers
+    drawLine(ctx, series, xOf, yOf, 'sloppyDps', '#ff5c6c', 2.0, [5, 4]);
+    drawLine(ctx, series, xOf, yOf, 'midDps', '#f2c14e', 2.4, []);
+    drawLine(ctx, series, xOf, yOf, 'optDps', '#5ce1ff', 2.6, []);
+  }
+
+  function drawLine(ctx, arr, xOf, yOf, key, color, width, dash) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    arr.forEach((pt, idx) => {
+      const x = xOf(pt.t), y = yOf(pt[key]);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBossChart(rSloppy, rMid, rOpt) {
+    const canvas = document.getElementById('chart-boss');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const pad = { l: 44, r: 16, t: 14, b: 26 };
+    const pw = W - pad.l - pad.r;
+    const ph = H - pad.t - pad.b;
+
+    ctx.clearRect(0, 0, W, H);
+    const xOf = (t) => pad.l + (t / cfg.duration) * pw;
+    const yOf = (v) => pad.t + ph - (v / 100) * ph;
+
+    ctx.strokeStyle = '#1f2636';
+    ctx.lineWidth = 1;
+    ctx.font = '11px monospace';
+    ctx.fillStyle = '#7e8ba6';
+    for (let v = 0; v <= 100; v += 25) {
+      const y = yOf(v);
+      ctx.beginPath();
+      ctx.moveTo(pad.l, y);
+      ctx.lineTo(W - pad.r, y);
+      ctx.stroke();
+      ctx.fillText(`${v}%`, 6, y + 4);
+    }
+
+    const plot = (arr, col, dash) => {
+      ctx.save();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      for (let t = 0; t < arr.length; t++) {
+        const x = xOf(t), y = yOf(arr[t]);
+        if (t === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+    plot(rSloppy.bossCurve, '#ff5c6c', [5, 4]);
+    plot(rMid.bossCurve, '#f2c14e', []);
+    plot(rOpt.bossCurve, '#5ce1ff', []);
+  }
+
+  function recomputeAll() {
+    const mids = getMidBosses(cfg);
+    const series = [];
+    let peakSpike = 1;
+    let midDpsRatioSum = 0, optDpsRatioSum = 0, samples = 0;
+
+    for (let t = 0; t <= cfg.duration; t += 2) {
+      const cv = evalCurve(cfg, t);
+      const mobReq = AVG_MOB_HP * cv.hpMul * cv.spawnRate;
+      let burstAdd = 0;
+      for (let m = 0; m < mids.length; m++) {
+        const dt = t - mids[m].time;
+        if (dt >= 0 && dt <= 16) {
+          burstAdd += (mids[m].baseHp * cv.hpMul) / 16;
+        }
+      }
+      const burstReq = mobReq + burstAdd;
+      if (mobReq > 1) peakSpike = Math.max(peakSpike, burstReq / mobReq);
+
+      const sPl = evalPlayerTier('sloppy', t, cfg.duration);
+      const mPl = evalPlayerTier('mid', t, cfg.duration);
+      const oPl = evalPlayerTier('optimal', t, cfg.duration);
+
+      if (t >= cfg.duration * 0.35) {
+        midDpsRatioSum += mPl.dps / Math.max(1, burstReq);
+        optDpsRatioSum += oPl.dps / Math.max(1, burstReq);
+        samples++;
+      }
+
+      series.push({
+        t, mobReq, burstReq,
+        sloppyDps: sPl.dps,
+        midDps: mPl.dps,
+        optDps: oPl.dps
+      });
+    }
+
+    const rSloppy = runBotTrials(cfg, 'sloppy', 40);
+    const rMid    = runBotTrials(cfg, 'mid', 40);
+    const rOpt    = runBotTrials(cfg, 'optimal', 40);
+
+    const endCv = evalCurve(cfg, cfg.duration);
+    const bossHp = Math.round(BOSS_BASE_HP * cfg.enemyHpMul * cfg.bossHpMul * cfg.mapBossMul);
+    const endWhitecatAtk = Math.round(15 * endCv.atkMul);
+    const hitsNoOnsen = (48 / Math.max(1, endWhitecatAtk)).toFixed(1);
+    const avgMidRatio = midDpsRatioSum / Math.max(1, samples);
+    const avgOptRatio = optDpsRatioSum / Math.max(1, samples);
+    const leverage = (evalPlayerTier('optimal', cfg.duration, cfg.duration).dps / evalPlayerTier('sloppy', cfg.duration, cfg.duration).dps).toFixed(2);
+
+    const kpiBadge = (ok, warn) => ok ? '<span class="badge b-ok">適正</span>' : (warn ? '<span class="badge b-warn">調整余地</span>' : '<span class="badge b-bad">要注意</span>');
+
+    document.getElementById('kpis').innerHTML = `
+      <div class="kpi">
+        <div class="kpi-label">① 火力収支 (中級 / 最適)</div>
+        <div class="kpi-val">${avgMidRatio.toFixed(2)} / ${avgOptRatio.toFixed(2)}</div>
+        <div class="kpi-sub">${kpiBadge(avgMidRatio < 1.15 && avgOptRatio >= 1.25, avgOptRatio >= 1.05)} 目安: 中級&lt;1.1, 最適&gt;1.25</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">② 終盤しろねこ1発 / 耐久</div>
+        <div class="kpi-val">${endWhitecatAtk} dmg (${hitsNoOnsen}発)</div>
+        <div class="kpi-sub">${kpiBadge(hitsNoOnsen >= 1.4 && hitsNoOnsen <= 2.6, hitsNoOnsen >= 1.1)} 1発即死を避け回復要求</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">③ 操作レバレッジ</div>
+        <div class="kpi-val">${leverage}x</div>
+        <div class="kpi-sub">${kpiBadge(leverage >= 3.0, leverage >= 2.2)} 学習で覆せる伸びしろ</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">④ 中ボス波スパイク比</div>
+        <div class="kpi-val">${peakSpike.toFixed(2)}x</div>
+        <div class="kpi-sub">${kpiBadge(peakSpike >= 1.4 && peakSpike <= 2.6, peakSpike <= 3.2)} 通常波に対する急崖度</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">⑤ ボス NYAARA 総HP</div>
+        <div class="kpi-val">${bossHp.toLocaleString()}</div>
+        <div class="kpi-sub">終盤通常波: ${Math.round(AVG_MOB_HP * endCv.hpMul * endCv.spawnRate)} HP/s</div>
+      </div>
+    `;
+
+    const botJudge = (tier, r) => {
+      if (tier === 'sloppy') return r.winRate <= 5 ? '<span class="badge b-ok">初見の壁 OK</span>' : '<span class="badge b-bad">ぬるすぎる</span>';
+      if (tier === 'mid') {
+        if (r.winRate >= 5 && r.winRate <= 35) return '<span class="badge b-ok">惜敗ライン OK</span>';
+        if (r.winRate === 0 && r.avgFailBossPct <= 35) return '<span class="badge b-ok">あと少し感 OK</span>';
+        return r.winRate > 35 ? '<span class="badge b-warn">やや簡単</span>' : '<span class="badge b-warn">やや硬い</span>';
+      }
+      if (r.winRate >= 65 && r.winRate <= 95) return '<span class="badge b-ok">神バランス</span>';
+      if (r.winRate > 95) return '<span class="badge b-warn">最適なら余裕</span>';
+      return '<span class="badge b-bad">無理ゲー寄り</span>';
+    };
+
+    const rows = [
+      { key: 'sloppy', name: '雑プレイ (初見)', r: rSloppy },
+      { key: 'mid',    name: '中級 (2〜3回目)', r: rMid },
+      { key: 'optimal',name: '最適 (攻略済み)', r: rOpt }
+    ];
+    document.getElementById('bot-table').innerHTML = rows.map((row) => `
+      <tr>
+        <td>${row.name}</td>
+        <td><strong>${row.r.winRate.toFixed(0)}%</strong></td>
+        <td>${row.r.avgEndSec.toFixed(0)}秒</td>
+        <td>${row.r.winRate >= 100 ? '-' : row.r.avgFailBossPct.toFixed(1) + '%'}</td>
+        <td>${botJudge(row.key, row.r)}</td>
+      </tr>
+    `).join('');
+
+    document.getElementById('formula-live').textContent =
+`S(p)   = p^${cfg.curveGamma} / (p^${cfg.curveGamma} + (1-p)^${cfg.curveGamma})
+HP(p)  = ${cfg.enemyHpMul} * (1 + ${cfg.hpGrowth} * S(p))   [最大 ${(cfg.enemyHpMul * (1 + cfg.hpGrowth)).toFixed(2)}x]
+ATK(p) = ${cfg.enemyAtkMul} * (1 + ${cfg.atkGrowth} * S(p)) [最大 ${(cfg.enemyAtkMul * (1 + cfg.atkGrowth)).toFixed(2)}x]
+λ(p)   = ${cfg.spawnMin} + ${(cfg.spawnMax - cfg.spawnMin).toFixed(2)} * S(p)  [体/秒]`;
+
+    document.getElementById('export-box').value =
+`${cfg.id}: {
+  id: '${cfg.id}',
+  duration: ${cfg.duration},
+  enemyHpMul: ${cfg.enemyHpMul.toFixed(2)},
+  hpGrowth: ${cfg.hpGrowth.toFixed(2)},
+  enemyAtkMul: ${cfg.enemyAtkMul.toFixed(2)},
+  atkGrowth: ${cfg.atkGrowth.toFixed(2)},
+  spawnMin: ${cfg.spawnMin.toFixed(2)},
+  spawnMax: ${cfg.spawnMax.toFixed(2)},
+  curveGamma: ${cfg.curveGamma.toFixed(2)},
+  bossHpMul: ${cfg.bossHpMul.toFixed(2)},
+  isHard: ${cfg.isHard}
+}`;
+
+    drawDpsChart(series);
+    drawBossChart(rSloppy, rMid, rOpt);
+  }
+
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-preset]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      cfg = Object.assign({}, PRESETS[btn.dataset.preset]);
+      renderControls();
+      recomputeAll();
+    });
+  });
+
+  document.getElementById('btn-rerun').addEventListener('click', recomputeAll);
+
+  document.getElementById('btn-copy').addEventListener('click', () => {
+    const ta = document.getElementById('export-box');
+    ta.select();
+    navigator.clipboard?.writeText(ta.value);
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = 'コピー完了';
+    setTimeout(() => { btn.textContent = 'コピー'; }, 1200);
+  });
+
+  renderControls();
+  recomputeAll();
+})();
+</script>
+</body>
+</html>
