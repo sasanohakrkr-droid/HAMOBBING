@@ -1841,7 +1841,7 @@
     $('tower-palette').classList.add('hidden');
   }
 
-  function renderTowerPalette() {
+function renderTowerPalette() {
     if (!battle || battle.selectedPedId === null) return;
     const ped = battle.pedestals[battle.selectedPedId];
     if (!ped) {
@@ -1849,9 +1849,48 @@
       return;
     }
 
+    const paletteEl = $('tower-palette');
     const titleEl = $('palette-title');
     const buildGrid = $('palette-build-grid');
     const manageBox = $('palette-manage');
+
+    const stateKey = ped.tower
+      ? `${battle.seed}:m:${ped.id}:${ped.tower.type}:${ped.tower.rank}`
+      : `${battle.seed}:b:${ped.id}`;
+
+    if (paletteEl.dataset.renderKey === stateKey) {
+      if (!ped.tower) {
+        buildGrid.querySelectorAll('[data-build-tower]').forEach((btn) => {
+          const cost = getTowerCost(battle, btn.dataset.buildTower);
+          btn.classList.toggle('affordable', battle.seeds >= cost);
+        });
+      } else {
+        const t = ped.tower;
+        const ovBtn = manageBox.querySelector('[data-overcharge-ped]');
+        const noteEl = manageBox.querySelector('.manage-note');
+        if (ovBtn) {
+          if (t.rank >= 5) {
+            ovBtn.textContent = 'MAX RANK';
+            ovBtn.disabled = true;
+            if (noteEl) noteEl.textContent = 'さいこうランク (くろ・きわみ)';
+          } else {
+            const nextInfo = DATA.getTowerRankInfo(t.rank + 1);
+            if (t.rank >= battle.rankCap) {
+              ovBtn.textContent = `NEED ${nextInfo.unlockW}W`;
+              ovBtn.disabled = true;
+              if (noteEl) noteEl.textContent = `まわしぐるまで ${nextInfo.unlockW}W までためよう`;
+            } else {
+              ovBtn.textContent = `POWER ${nextInfo.overchargeW}W`;
+              ovBtn.disabled = battle.power < nextInfo.overchargeW;
+              if (noteEl) noteEl.textContent = 'となりでおどるか POWER でランク UP';
+            }
+          }
+        }
+      }
+      return;
+    }
+
+    paletteEl.dataset.renderKey = stateKey;
 
     if (!ped.tower) {
       titleEl.textContent = 'TOWER をたてる';
