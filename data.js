@@ -1,12 +1,12 @@
 /* ==========================================================================
-   HAMOBBING — Master Data (S-Curve Balanced Difficulty & 5-Axis Model)
+   HAMOBBING — Master Data (2 Modes / 4-Lane Hard / Lane-Scaled Casual)
    Text Policy: English + Hiragana only (No Kanji, No Katakana)
    ========================================================================== */
 
 window.HAM_DATA = (() => {
   'use strict';
 
-  const GAME_DURATION = 150;
+  const GAME_DURATION = 180;
   const GACHA_COST = 100;
   const MAX_FACILITY_LV = 8;
   const STORAGE_KEY = 'hamobbing_save_v1';
@@ -17,36 +17,24 @@ window.HAM_DATA = (() => {
       id: 'casual',
       title: 'RANDOM CASUAL',
       tag: 'CASUAL',
-      duration: 150,
-      enemyHpMul: 1.00,
-      hpGrowth: 0.95,
-      enemyAtkMul: 0.95,
-      atkGrowth: 0.35,
-      spawnMin: 0.55,
-      spawnMax: 1.35,
-      curveGamma: 1.50,
-      bossHpMul: 1.20,
-      scoreMul: 1.0,
-      seedRewardMul: 1.0,
-      randomMap: true,
-      isHard: false
-    },
-    score: {
-      id: 'score',
-      title: 'SCORE ATTACK',
-      tag: 'SCORE',
       duration: 180,
-      enemyHpMul: 1.30,
-      hpGrowth: 1.30,
-      enemyAtkMul: 1.15,
-      atkGrowth: 0.45,
-      spawnMin: 0.65,
-      spawnMax: 1.95,
+      enemyHpMul: 1.75,
+      hpGrowth: 1.85,
+      enemyAtkMul: 1.30,
+      atkGrowth: 0.60,
+      spawnMin: 0.85,
+      spawnMax: 2.65,
       curveGamma: 1.60,
-      bossHpMul: 1.75,
-      scoreMul: 1.35,
-      seedRewardMul: 1.35,
-      randomMap: false,
+      bossHpMul: 2.80,
+      enemySpeedMul: 1.04,
+      startSeeds: 55,
+      gateInterval: 13.5,
+      barrelInterval: 19.0,
+      cardInterval: 23.0,
+      alertInterval: 24.0,
+      scoreMul: 1.0,
+      seedRewardMul: 1.2,
+      randomMap: true,
       isHard: false
     },
     hard: {
@@ -54,28 +42,60 @@ window.HAM_DATA = (() => {
       title: 'げきむず',
       tag: 'HARD',
       duration: 300,
-      enemyHpMul: 1.85,
-      hpGrowth: 1.80,
-      enemyAtkMul: 1.35,
-      atkGrowth: 0.55,
-      spawnMin: 0.75,
-      spawnMax: 2.85,
+      enemyHpMul: 2.60,
+      hpGrowth: 2.60,
+      enemyAtkMul: 1.65,
+      atkGrowth: 0.95,
+      spawnMin: 1.05,
+      spawnMax: 4.20,
       curveGamma: 1.65,
-      bossHpMul: 2.85,
-      scoreMul: 2.40,
-      seedRewardMul: 2.30,
+      bossHpMul: 6.20,
+      enemySpeedMul: 1.14,
+      startSeeds: 45,
+      gateInterval: 16.5,
+      barrelInterval: 23.0,
+      cardInterval: 30.0,
+      alertInterval: 21.0,
+      scoreMul: 2.80,
+      seedRewardMul: 2.60,
       randomMap: false,
       isHard: true
     }
   };
 
-  const RANKS = [
-    { name: 'MAGNUS',   min: 42000, cls: 'rank-magnus' },
-    { name: 'PLATINUM', min: 28000, cls: 'rank-platinum' },
-    { name: 'GOLD',     min: 18000, cls: 'rank-gold' },
-    { name: 'SILVER',   min: 10000, cls: 'rank-silver' },
-    { name: 'BRONZE',   min: 0,     cls: 'rank-bronze' }
-  ];
+  // Lane presets & fewer-lanes-stronger-enemies scaling
+  const LANE_PRESETS = {
+    hard4: [
+      [-0.50, -0.40, -0.24],
+      [-0.17, -0.13, -0.08],
+      [ 0.17,  0.13,  0.08],
+      [ 0.50,  0.40,  0.24]
+    ]
+  };
+
+  const LANE_SCALING = {
+    2: { hpMul: 1.25, atkMul: 1.15, bossHpMul: 1.15 },
+    3: { hpMul: 1.00, atkMul: 1.00, bossHpMul: 1.00 },
+    4: { hpMul: 1.00, atkMul: 1.00, bossHpMul: 1.00 }
+  };
+
+  const MODE_RANKS = {
+    casual: [
+      { name: 'MAGNUS',   min: 38000, cls: 'rank-magnus' },
+      { name: 'PLATINUM', min: 27000, cls: 'rank-platinum' },
+      { name: 'GOLD',     min: 18000, cls: 'rank-gold' },
+      { name: 'SILVER',   min: 10000, cls: 'rank-silver' },
+      { name: 'BRONZE',   min: 0,     cls: 'rank-bronze' }
+    ],
+    hard: [
+      { name: 'MAGNUS',   min: 165000, cls: 'rank-magnus' },
+      { name: 'PLATINUM', min: 115000, cls: 'rank-platinum' },
+      { name: 'GOLD',     min: 70000,  cls: 'rank-gold' },
+      { name: 'SILVER',   min: 35000,  cls: 'rank-silver' },
+      { name: 'BRONZE',   min: 0,      cls: 'rank-bronze' }
+    ]
+  };
+  const RANKS = MODE_RANKS.casual;
 
   // ========================================================================
   // HAMSTER WHEEL GENERATOR & 5 TOWER EVOLUTION RANKS (White -> Black)
@@ -186,7 +206,7 @@ window.HAM_DATA = (() => {
     dance: { id: 'dance', name: 'おどり',       baseCost: 30, costMul: 1.52, desc: 'そだてはやさ・おうえん UP' }
   };
 
-  // 6 Default Tower Pedestals along the 3D Road Flanks
+  // 6 Tower Pedestals along the 3D Road Flanks
   const DEFAULT_PEDESTALS = [
     { id: 0, x: -0.74, z: 0.28 },
     { id: 1, x:  0.74, z: 0.28 },
@@ -323,7 +343,7 @@ window.HAM_DATA = (() => {
   // ========================================================================
   const MAPS = [
     {
-      id: 1, code: '01', name: 'あんこくじょうのもん', trait: 'つりあいのいいふたまたみち', env: 'ember',
+      id: 1, code: '01', name: 'あんこくじょうのもん', trait: 'つりあいのいいみち', env: 'ember',
       lanes: [[-0.38, -0.30, -0.16], [0.38, 0.30, 0.16]],
       colors: { skyTop: '#0d0f18', skyBot: '#241b1e', groundNear: '#272933', groundFar: '#16171f', road: '#3a3532', roadEdge: '#665848', accent: '#e2a43b', fog: 'rgba(26,18,16,0.34)' },
       mods: {}
@@ -425,7 +445,7 @@ window.HAM_DATA = (() => {
       mods: { powerMul: 0.20, towerRateMul: 0.15 }
     },
     {
-      id: 18, code: '18', name: 'しんえんのふういんもん', trait: 'みっつのみち・たせいこうとくてん', env: 'void',
+      id: 18, code: '18', name: 'しんえんのふういんもん', trait: 'たせいこうとくてん', env: 'void',
       lanes: [[-0.44, -0.28, -0.20], [0.0, 0.0, 0.0], [0.44, 0.28, 0.20]],
       colors: { skyTop: '#080612', skyBot: '#1c1233', groundNear: '#1d162b', groundFar: '#0e0a17', road: '#302447', roadEdge: '#7a56ad', accent: '#c98aff', fog: 'rgba(38,20,68,0.42)' },
       mods: { spawnMul: 1.18, scoreMul: 0.22 }
@@ -437,8 +457,8 @@ window.HAM_DATA = (() => {
       mods: { heroRadius: 0.28 }
     },
     {
-      id: 20, code: '20', name: 'まぐろねこのぎょくざ', trait: 'けっせん・ぜんばいりつ UP', env: 'hellfire',
-      lanes: [[-0.42, -0.32, -0.18], [0.0, 0.0, 0.0], [0.42, 0.32, 0.18]],
+      id: 20, code: '20', name: 'まぐろねこのぎょくざ', trait: '4レーンけっせん・ぜんばいりつ UP', env: 'hellfire',
+      lanes: LANE_PRESETS.hard4,
       colors: { skyTop: '#12070a', skyBot: '#381116', groundNear: '#24151a', groundFar: '#12090c', road: '#3d1d24', roadEdge: '#e08b36', accent: '#ff7043', fog: 'rgba(72,18,16,0.40)' },
       mods: { scoreMul: 0.30, seedGain: 0.25, powerMul: 0.20, bossHpMul: 1.25 }
     }
@@ -528,7 +548,7 @@ window.HAM_DATA = (() => {
     }
   };
 
-  // Non-Stop 3-Choice Tactical Cards
+  // Non-Stop 3-Choice Tactical Cards (Score-multiplier card removed)
   const CARDS = [
     { id: 'horde',     tier: 'COMMON',  cls: '',             name: 'おおぞうえんのふえ',   effect: 'HAMSTER 10たいしゅつげき',     key: 'spawnNow',   val: 10 },
     { id: 'whetstone', tier: 'COMMON',  cls: '',             name: 'くろがねのといし',     effect: 'みかたのこうげき +20%',        key: 'allyAtk',    val: 0.20 },
@@ -540,8 +560,7 @@ window.HAM_DATA = (() => {
     { id: 'harvest',   tier: 'GOLD',    cls: 'tier-gold',    name: 'みのりのしゅくふく',   effect: 'まいびょうのたね +4',          key: 'seedPerSec', val: 4 },
     { id: 'crithorn',  tier: 'GOLD',    cls: 'tier-gold',    name: 'ひっさつのきば',       effect: 'CRITICAL +18%',                key: 'critRate',   val: 0.18 },
     { id: 'inferno',   tier: 'CRIMSON', cls: 'tier-crimson', name: 'はいすいのとっかん',   effect: 'こうげき +34%・でか2たい',     key: 'berserk',    val: 0.34 },
-    { id: 'meteor',    tier: 'CRIMSON', cls: 'tier-crimson', name: 'てんばつのたいまつ',   effect: 'ぜんてきへおおうち',           key: 'smite',      val: 280 },
-    { id: 'glory',     tier: 'CRIMSON', cls: 'tier-crimson', name: 'はしゃのこくいん',     effect: 'SCORE ばいりつ +26%',          key: 'scoreMul',   val: 0.26 }
+    { id: 'meteor',    tier: 'CRIMSON', cls: 'tier-crimson', name: 'てんばつのたいまつ',   effect: 'ぜんてきへおおうち',           key: 'smite',      val: 280 }
   ];
 
   // Emergency Interrupt Events
@@ -577,7 +596,7 @@ window.HAM_DATA = (() => {
   ];
 
   // ========================================================================
-  // S-CURVE DIFFICULTY EVALUATOR (Shared Formula with balance_sim.html)
+  // S-CURVE DIFFICULTY EVALUATOR
   // ========================================================================
   function smoothCurve(p, gamma) {
     const clamped = Math.max(0, Math.min(1, p));
@@ -604,11 +623,16 @@ window.HAM_DATA = (() => {
   // ========================================================================
   // HELPERS
   // ========================================================================
-  function getRank(score) {
-    for (let i = 0; i < RANKS.length; i++) {
-      if (score >= RANKS[i].min) return RANKS[i];
+  function getRank(score, modeId) {
+    const table = MODE_RANKS[modeId] || MODE_RANKS.casual;
+    for (let i = 0; i < table.length; i++) {
+      if (score >= table[i].min) return table[i];
     }
-    return RANKS[RANKS.length - 1];
+    return table[table.length - 1];
+  }
+
+  function getLaneScaling(laneCount) {
+    return LANE_SCALING[laneCount] || { hpMul: 1.0, atkMul: 1.0, bossHpMul: 1.0 };
   }
 
   function getSkin(id) {
@@ -655,6 +679,9 @@ window.HAM_DATA = (() => {
     STORAGE_KEY,
     ASSET_STORAGE_KEY,
     MODES,
+    LANE_PRESETS,
+    LANE_SCALING,
+    MODE_RANKS,
     RANKS,
     TOWER_RANKS,
     TOWER_ORDER,
@@ -673,6 +700,7 @@ window.HAM_DATA = (() => {
     smoothCurve,
     evalCurve,
     getRank,
+    getLaneScaling,
     getSkin,
     getMap,
     getFacilityCost,
