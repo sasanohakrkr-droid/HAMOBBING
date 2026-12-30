@@ -1,5 +1,5 @@
 /* ==========================================================================
-   HAMOBBING — Core Engine (S-Curve Difficulty / Boss Phases / Replay)
+   HAMOBBING — Core Engine (2 Modes / 4-Lane Hard / Instant Tower Rebuild)
    Depends on : window.HAM_DATA, window.HAM_RENDER
    Text Policy: English + Hiragana only (No Kanji, No Katakana)
    ========================================================================== */
@@ -41,7 +41,7 @@
       unlockedSkins: ['default'],
       equippedSkin: 'default',
       clearedMaps: [],
-      rankings: { casual: [], score: [], hard: [] }
+      rankings: { casual: [], hard: [] }
     };
   }
 
@@ -58,7 +58,6 @@
         clearedMaps: Array.isArray(parsed.clearedMaps) ? parsed.clearedMaps : [],
         rankings: {
           casual: Array.isArray(parsed.rankings?.casual) ? parsed.rankings.casual : [],
-          score: Array.isArray(parsed.rankings?.score) ? parsed.rankings.score : [],
           hard: Array.isArray(parsed.rankings?.hard) ? parsed.rankings.hard : []
         }
       };
@@ -72,7 +71,7 @@
     try {
       localStorage.setItem(DATA.STORAGE_KEY, JSON.stringify(save));
     } catch {
-      for (const m of ['casual', 'score', 'hard']) {
+      for (const m of ['casual', 'hard']) {
         save.rankings[m] = save.rankings[m].slice(0, 4);
       }
       try { localStorage.setItem(DATA.STORAGE_KEY, JSON.stringify(save)); } catch {}
@@ -248,32 +247,60 @@
   }
 
   // ========================================================================
-  // BATTLE STATE CREATION
+  // RUNTIME MAP & BATTLE STATE CREATION
   // ========================================================================
   let battle = null;
 
+  function buildRuntimeMap(baseMap, mode, rng) {
+    const cloned = Object.assign({}, baseMap, {
+      lanes: baseMap.lanes.map((ln) => ln.slice()),
+      mods: Object.assign({}, baseMap.mods || {})
+    });
+
+    if (mode.isHard) {
+      cloned.lanes = DATA.LANE_PRESETS.hard4.map((ln) => ln.slice());
+      return cloned;
+    }
+
+    // Casual: randomly pick 2 or 3 lanes (deterministic via seeded rng)
+    const targetLanes = rng() < 0.5 ? 2 : 3;
+    const outerLeft = cloned.lanes[0] || [-0.40, -0.30, -0.16];
+    const outerRight = cloned.lanes[cloned.lanes.length - 1] || [0.40, 0.30, 0.16];
+
+    if (targetLanes === 2) {
+      cloned.lanes = [outerLeft.slice(), outerRight.slice()];
+    } else if (cloned.lanes.length !== 3) {
+      cloned.lanes = [outerLeft.slice(), [0.0, 0.0, 0.0], outerRight.slice()];
+    }
+    return cloned;
+  }
+
   function buildMidBossSchedule(mode) {
     if (mode.isHard) {
+      // 4-lane staggered multi-front assaults (lanes 0, 1, 2, 3)
       return [
-        { time: 45,  triggered: false, msg: 'ふたあたまのへびおう しゅつげん', color: '#a8e63c', spawns: [{ type: 'hydra', lane: 0 }] },
-        { time: 95,  triggered: false, msg: 'やいばばねのおおわし しゅうらい', color: '#e85d68', spawns: [{ type: 'eagle', lane: 99 }] },
-        { time: 150, triggered: false, msg: 'りょうよくきょうしゅう！',         color: '#ff8a47', spawns: [{ type: 'hydra', lane: 0 }, { type: 'eagle', lane: 99 }] },
-        { time: 210, triggered: false, msg: 'だいぐんしゅうらい！',             color: '#ff5d6c', spawns: [{ type: 'hydra', lane: 0 }, { type: 'eagle', lane: 1 }, { type: 'hydra', lane: 99 }] },
-        { time: 260, triggered: false, msg: 'さいしゅうとつげき！',             color: '#ff3b5c', spawns: [{ type: 'eagle', lane: 0 }, { type: 'eagle', lane: 99 }] }
+        { time: 45,  triggered: false, msg: 'ふたあたまのへびおう しゅつげん', color: '#a8e63c', spawns: [{ type: 'hydra', lane: 0, scale: 1.0 }] },
+        { time: 90,  triggered: false, msg: 'りょうよくきょうしゅう！',         color: '#ff8a47', spawns: [{ type: 'hydra', lane: 0, scale: 1.0 }, { type: 'eagle', lane: 3, scale: 1.0 }] },
+        { time: 140, triggered: false, msg: 'だいぐんしゅうらい！',             color: '#ff5d6c', spawns: [{ type: 'hydra', lane: 0, scale: 1.1 }, { type: 'eagle', lane: 1, scale: 1.1 }, { type: 'hydra', lane: 3, scale: 1.1 }] },
+        { time: 195, triggered: false, msg: 'まもののだいしんげき！',           color: '#ff3b5c', spawns: [{ type: 'eagle', lane: 0, scale: 1.2 }, { type: 'hydra', lane: 2, scale: 1.2 }, { type: 'eagle', lane: 3, scale: 1.2 }] },
+        { time: 250, triggered: false, msg: '4レーンそうこうげき！',           color: '#ff2244', spawns: [{ type: 'hydra', lane: 0, scale: 1.3 }, { type: 'eagle', lane: 1, scale: 1.25 }, { type: 'hydra', lane: 2, scale: 1.3 }, { type: 'eagle', lane: 3, scale: 1.25 }] }
       ];
     }
-    const dur = mode.duration || DATA.GAME_DURATION;
     return [
-      { time: Math.round(dur * 0.30), triggered: false, msg: 'ふたあたまのへびおう しゅつげん', color: '#a8e63c', spawns: [{ type: 'hydra', lane: 0 }] },
-      { time: Math.round(dur * 0.64), triggered: false, msg: 'やいばばねのおおわし しゅうらい', color: '#e85d68', spawns: [{ type: 'eagle', lane: 99 }] }
+      { time: 50,  triggered: false, msg: 'ふたあたまのへびおう しゅつげん', color: '#a8e63c', spawns: [{ type: 'hydra', lane: 0, scale: 1.0 }] },
+      { time: 105, triggered: false, msg: 'やいばばねのおおわし しゅうらい', color: '#e85d68', spawns: [{ type: 'eagle', lane: 99, scale: 1.0 }] },
+      { time: 145, triggered: false, msg: 'りょうよくきょうしゅう！',         color: '#ff8a47', spawns: [{ type: 'hydra', lane: 0, scale: 1.05 }, { type: 'eagle', lane: 99, scale: 1.05 }] }
     ];
   }
 
   function createBattleState(modeId, mapId, skinId, seed, replayData) {
     const mode = DATA.MODES[modeId] || DATA.MODES.casual;
-    const map = DATA.getMap(mapId);
+    const baseMap = DATA.getMap(mapId);
     const skin = DATA.getSkin(skinId);
     const rng = createRng(seed);
+    const map = buildRuntimeMap(baseMap, mode, rng);
+    const laneCount = map.lanes.length;
+    const laneScale = DATA.getLaneScaling(laneCount);
     const duration = mode.duration || DATA.GAME_DURATION;
 
     const bossDef = DATA.ENEMIES.nyaara;
@@ -282,25 +309,26 @@
       * mode.enemyHpMul
       * (mode.bossHpMul || 1)
       * (map.mods.bossHpMul || 1)
+      * laneScale.bossHpMul
     );
 
     const boss = {
       id: 1,
       type: 'nyaara',
       role: 'boss',
-      laneIdx: Math.floor(map.lanes.length / 2),
+      laneIdx: Math.floor(laneCount / 2),
       x: 0,
       z: 0.91,
       hp: bossHp,
       maxHp: bossHp,
-      atk: bossDef.atk * mode.enemyAtkMul,
+      atk: bossDef.atk * mode.enemyAtkMul * laneScale.atkMul,
       speed: 0,
       range: bossDef.range,
       size: bossDef.size,
       seeds: bossDef.seeds,
       score: bossDef.score,
       atkCd: 2.2,
-      summonCd: mode.isHard ? 19 : 999,
+      summonCd: mode.isHard ? 18 : 999,
       phase: 1,
       hitFlash: 0,
       slowTimer: 0,
@@ -318,6 +346,8 @@
     return {
       mode,
       map,
+      laneCount,
+      laneScale,
       skin,
       skinId: skin.id,
       seed,
@@ -339,7 +369,7 @@
       activeLane: 0,
       nestHp: 100,
       maxNestHp: 100,
-      seeds: mode.isHard ? 55 : 55,
+      seeds: mode.startSeeds || 55,
       seedAccum: 0,
       power: 0,
       totalW: 0,
@@ -359,8 +389,7 @@
         seedPerSec: 0,
         powerMul: 0,
         towerRate: 0,
-        danceBoost: 0,
-        scoreMul: 0
+        danceBoost: 0
       },
       gateAtkBonus: 0,
 
@@ -403,13 +432,13 @@
       customAssets,
 
       allySpawnTimer: 0.25,
-      enemySpawnTimer: 0.85,
-      gateSpawnTimer: mode.isHard ? 7.5 : 5.5,
-      barrelSpawnTimer: mode.isHard ? 18.0 : 14.0,
+      enemySpawnTimer: 0.70,
+      gateSpawnTimer: (mode.gateInterval || 13.5) * 0.50,
+      barrelSpawnTimer: (mode.barrelInterval || 19.0) * 0.65,
       midBossSchedule: buildMidBossSchedule(mode),
-      cardTimer: (mode.isHard ? 24 : 20) * (1 - (map.mods.cardFaster || 0)),
+      cardTimer: (mode.cardInterval || 24) * (1 - (map.mods.cardFaster || 0)),
       activeCards: null,
-      alertTimer: mode.isHard ? 21 : 24,
+      alertTimer: mode.alertInterval || 24,
       activeAlert: null,
       shoutTimer: 2.5,
       lastMoveRecordTick: -10
@@ -446,7 +475,7 @@
         * (1 + (sb.danceMul || 0) + (mm.danceMul || 0) + cm.danceBoost),
       towerRate: (1 + (mm.towerRateMul || 0) + cm.towerRate) * feverMul,
       towerDiscount: mm.towerDiscount || 0,
-      scoreMul: b.mode.scoreMul * (1 + (sb.scoreMul || 0) + (mm.scoreMul || 0) + cm.scoreMul),
+      scoreMul: b.mode.scoreMul * (1 + (sb.scoreMul || 0) + (mm.scoreMul || 0)),
       heroRadius: 0.34 * (1 + (mm.heroRadius || 0))
     };
   }
@@ -527,13 +556,12 @@
     const laneIdx = typeof laneOverride === 'number'
       ? Math.min(b.map.lanes.length - 1, Math.max(0, laneOverride))
       : Math.floor(b.rng() * b.map.lanes.length);
-    const jitter = (b.rng() - 0.5) * 0.10;
+    const jitter = (b.rng() - 0.5) * 0.09;
 
-    // Unified S-Curve Scaling (Matches balance_sim.html 1:1)
     const curve = DATA.evalCurve(b.mode, b.time);
     const mul = extraScale || 1;
-    const hp = Math.round(def.hp * curve.hpMul * mul);
-    const atk = def.atk * curve.atkMul * (1 + (b.map.mods.foeAtk || 0)) * mul;
+    const hp = Math.round(def.hp * curve.hpMul * b.laneScale.hpMul * mul);
+    const atk = def.atk * curve.atkMul * b.laneScale.atkMul * (1 + (b.map.mods.foeAtk || 0)) * mul;
 
     b.enemies.push({
       id: b.nextUnitId++,
@@ -546,7 +574,7 @@
       hp,
       maxHp: hp,
       atk,
-      speed: def.speed * (b.mode.isHard ? 1.06 : 1.0),
+      speed: def.speed * (b.mode.enemySpeedMul || 1.0),
       range: def.range,
       size: def.size,
       seeds: def.seeds,
@@ -710,12 +738,18 @@
       const ped = b.pedestals[cmd.pedId];
       if (!ped || !ped.tower) return;
       const def = DATA.TOWERS[ped.tower.type];
-      const refund = Math.round((def ? def.cost : 20) * 0.6);
+      const refund = Math.round((def ? def.cost : 20) * 0.7);
       b.seeds += refund;
       ped.tower = null;
+      pushRing(b, ped.x, ped.z, '#fad37d', 52);
       pushFloat(b, ped.x, ped.z, `+${refund}`, '#fad37d', 'dmg', false);
       SFX.tap();
-      if (!b.isReplay) closeTowerPalette();
+      if (!b.isReplay) {
+        // Keep palette open and immediately switch to build menu for instant rebuild
+        b.selectedPedId = ped.id;
+        $('tower-palette').dataset.renderKey = '';
+        renderTowerPalette();
+      }
       updateBattleHud();
       return;
     }
@@ -819,8 +853,6 @@
         const e = b.enemies[i];
         damageEnemy(b, e, e.role === 'boss' ? Math.round(card.val * 0.65) : card.val, true);
       }
-    } else if (card.key === 'scoreMul') {
-      b.cardMods.scoreMul += card.val;
     }
     pushFloat(b, 0, 0.36, 'BONUS', '#fad37d', 'tag', false);
   }
@@ -940,26 +972,38 @@
     );
     if (isCrit) SFX.crit();
 
-    // Boss Rage Phases on Hard (70% HP -> Phase 2, 35% HP -> Phase 3)
+    // Boss Rage Phases on Hard (75% -> Phase 2, 50% -> Phase 3, 25% -> Phase 4)
     if (e.role === 'boss' && b.mode.isHard && e.hp > 0) {
       const ratio = e.hp / Math.max(1, e.maxHp);
-      if (e.phase === 1 && ratio <= 0.70) {
+      const lastLn = b.map.lanes.length - 1;
+      if (e.phase === 1 && ratio <= 0.75) {
         e.phase = 2;
         b.shake = 0.85;
         pushRing(b, e.x, e.z, '#ff6a2b', 135);
         pushFloat(b, 0, 0.76, 'NYAARA がいかった！', '#ff7847', 'tag', true);
         SFX.alert();
         spawnEnemy(b, 'whitecat', 0);
-        spawnEnemy(b, 'whitecat', b.map.lanes.length - 1);
-      } else if (e.phase === 2 && ratio <= 0.35) {
+        spawnEnemy(b, 'whitecat', lastLn);
+        spawnEnemy(b, 'crow', 1);
+      } else if (e.phase === 2 && ratio <= 0.50) {
         e.phase = 3;
-        b.shake = 1.0;
-        pushRing(b, e.x, e.z, '#ff2e4d', 150);
-        pushFloat(b, 0, 0.76, 'NYAARA ほんきモード！', '#ff4d63', 'tag', true);
+        b.shake = 0.95;
+        pushRing(b, e.x, e.z, '#ff3b5c', 145);
+        pushFloat(b, 0, 0.76, 'NYAARA もうこう！', '#ff4d63', 'tag', true);
         SFX.alert();
-        spawnEnemy(b, 'hydra', Math.floor(b.map.lanes.length / 2), 0.9);
-        spawnEnemy(b, 'crow', 0);
-        spawnEnemy(b, 'crow', b.map.lanes.length - 1);
+        spawnEnemy(b, 'hydra', 1, 1.0);
+        spawnEnemy(b, 'whitecat', 0);
+        spawnEnemy(b, 'whitecat', lastLn);
+      } else if (e.phase === 3 && ratio <= 0.25) {
+        e.phase = 4;
+        b.shake = 1.0;
+        pushRing(b, e.x, e.z, '#ff1744', 160);
+        pushFloat(b, 0, 0.76, 'NYAARA さいしゅうけっせん！', '#ff2e4d', 'tag', true);
+        SFX.alert();
+        spawnEnemy(b, 'hydra', 0, 1.15);
+        spawnEnemy(b, 'eagle', lastLn, 1.15);
+        spawnEnemy(b, 'whitecat', 1);
+        spawnEnemy(b, 'whitecat', 2);
       }
     }
 
@@ -1122,7 +1166,7 @@
       spawnHamster(b);
     }
 
-    // S-Curve Enemy Spawning (Exact Rate λ(p) — No Runaway Multiplication)
+    // S-Curve Enemy Spawning
     const curve = DATA.evalCurve(b.mode, b.time);
     b.enemySpawnTimer -= dt;
     if (b.enemySpawnTimer <= 0) {
@@ -1135,12 +1179,12 @@
     // Ore-tsuee Gate & Barrel Spawners
     b.gateSpawnTimer -= dt;
     if (b.gateSpawnTimer <= 0 && b.remaining > 12) {
-      b.gateSpawnTimer = (b.mode.isHard ? 15.5 : 13.5) + b.rng() * 3.5;
+      b.gateSpawnTimer = (b.mode.gateInterval || 13.5) + b.rng() * 3.0;
       spawnGate(b);
     }
     b.barrelSpawnTimer -= dt;
     if (b.barrelSpawnTimer <= 0 && b.remaining > 14) {
-      b.barrelSpawnTimer = (b.mode.isHard ? 22.0 : 19.5) + b.rng() * 4.5;
+      b.barrelSpawnTimer = (b.mode.barrelInterval || 19.0) + b.rng() * 4.0;
       spawnBarrel(b);
     }
 
@@ -1151,7 +1195,7 @@
         ev.triggered = true;
         ev.spawns.forEach((sp) => {
           const ln = sp.lane === 99 ? b.map.lanes.length - 1 : sp.lane;
-          spawnEnemy(b, sp.type, ln, 1.0);
+          spawnEnemy(b, sp.type, ln, sp.scale || 1.0);
         });
         pushFloat(b, 0, 0.82, ev.msg, ev.color, 'tag', true);
         b.shake = 0.68;
@@ -1163,7 +1207,7 @@
     if (!b.activeCards) {
       b.cardTimer -= dt;
       if (b.cardTimer <= 0 && b.remaining > 16) {
-        b.cardTimer = (b.mode.isHard ? 32 : 26) * (1 - (b.map.mods.cardFaster || 0));
+        b.cardTimer = (b.mode.cardInterval || 24) * (1 - (b.map.mods.cardFaster || 0));
         const pool = DATA.CARDS.slice();
         const picked = [];
         for (let i = 0; i < 3 && pool.length; i++) {
@@ -1179,9 +1223,9 @@
     if (!b.activeAlert) {
       b.alertTimer -= dt;
       if (b.alertTimer <= 0 && b.remaining > 14) {
-        b.alertTimer = (b.mode.isHard ? 24 : 29) + b.rng() * 6;
+        b.alertTimer = (b.mode.alertInterval || 24) + b.rng() * 5.0;
         const tpl = DATA.ALERTS[Math.floor(b.rng() * DATA.ALERTS.length)];
-        b.activeAlert = Object.assign({}, tpl, { timeLeft: b.mode.isHard ? 3.2 : 3.9 });
+        b.activeAlert = Object.assign({}, tpl, { timeLeft: b.mode.isHard ? 3.0 : 3.7 });
         updateAlertBanner();
         SFX.alert();
       }
@@ -1229,10 +1273,8 @@
       }
     }
 
-    // Update 6 Towers (Support Auras + Firepower)
     stepTowers(b, dt, m);
 
-    // Update Gates & Barrels
     for (let i = b.gates.length - 1; i >= 0; i--) {
       const g = b.gates[i];
       g.hitFlash = Math.max(0, g.hitFlash - dt);
@@ -1253,7 +1295,6 @@
       if (br.hp <= 0 || br.z <= 0.04) b.barrels.splice(i, 1);
     }
 
-    // Cute Hiragana Shouts
     b.shoutTimer -= dt;
     if (b.shoutTimer <= 0 && b.allies.length > 0) {
       b.shoutTimer = 3.0 + b.rng() * 2.4;
@@ -1518,7 +1559,7 @@
       if (e.role === 'boss' && b.mode.isHard) {
         e.summonCd -= dt;
         if (e.summonCd <= 0) {
-          e.summonCd = e.phase >= 3 ? 13 : (e.phase === 2 ? 16 : 20);
+          e.summonCd = e.phase >= 4 ? 10 : (e.phase === 3 ? 12 : (e.phase === 2 ? 15 : 18));
           const count = e.phase >= 3 ? 3 : 2;
           for (let k = 0; k < count; k++) {
             spawnEnemy(b, k === 0 ? 'whitecat' : pickWeightedEnemy(b));
@@ -1541,7 +1582,7 @@
       if (targetAlly) {
         if (bestDist < 0.09) e.engaged = true;
         if (e.atkCd <= 0) {
-          const bossCd = e.phase >= 3 ? 0.90 : (e.phase === 2 ? 1.10 : 1.35);
+          const bossCd = e.phase >= 4 ? 0.72 : (e.phase === 3 ? 0.85 : (e.phase === 2 ? 1.05 : 1.30));
           e.atkCd = e.role === 'boss' ? bossCd : (e.role === 'sniper' ? 1.08 : 0.90);
           const defMul = 1 - Math.min(0.68, m.allyDef + (targetAlly.shield || 0));
           const dmg = Math.max(1, Math.round(e.atk * defMul));
@@ -1582,8 +1623,8 @@
           }
         }
       } else if (e.role === 'boss' && e.atkCd <= 0 && b.allies.length > 0) {
-        const shots = b.mode.isHard ? (e.phase >= 3 ? 3 : (e.phase === 2 ? 2 : 1)) : 1;
-        e.atkCd = b.mode.isHard ? (e.phase >= 3 ? 1.55 : (e.phase === 2 ? 1.95 : 2.35)) : 2.5;
+        const shots = b.mode.isHard ? Math.min(4, e.phase) : 1;
+        e.atkCd = b.mode.isHard ? (e.phase >= 4 ? 1.25 : (e.phase === 3 ? 1.50 : (e.phase === 2 ? 1.85 : 2.25))) : 2.4;
         for (let s = 0; s < shots; s++) {
           const pick = b.allies[Math.floor(b.rng() * b.allies.length)];
           b.projectiles.push({
@@ -1725,11 +1766,13 @@
     const m = getMods(b);
     const bossDamageRatio = 1 - Math.max(0, b.boss.hp) / Math.max(1, b.boss.maxHp);
     const bossDmgBonus = Math.round(bossDamageRatio * 5200 * m.scoreMul);
-    const timeBonus = victory ? Math.round((b.remaining / Math.max(1, b.duration)) * 6500 * m.scoreMul) : 0;
+    const timeBonus = victory
+      ? Math.round((2000 + (b.remaining / Math.max(1, b.duration)) * 10000) * m.scoreMul)
+      : 0;
     const powerBonus = Math.round(b.totalW * 2.2 * m.scoreMul);
     const nestBonus = Math.round((b.nestHp / b.maxNestHp) * 1800 * m.scoreMul);
     const finalScore = Math.round(b.score + bossDmgBonus + timeBonus + powerBonus + nestBonus);
-    const rank = DATA.getRank(finalScore);
+    const rank = DATA.getRank(finalScore, b.mode.id);
 
     const seedReward = Math.max(
       30,
@@ -1812,13 +1855,14 @@
     $('home-hero-name').textContent = skin.name;
     $('home-seed-bank').textContent = save.seedBank.toLocaleString();
 
-    for (const modeId of ['casual', 'score', 'hard']) {
-      const top = save.rankings[modeId][0];
+    for (const modeId of ['casual', 'hard']) {
+      const top = save.rankings[modeId]?.[0];
       const bestEl = $(`best-${modeId}`);
       const rankEl = $(`rank-${modeId}`);
+      if (!bestEl || !rankEl) continue;
       if (top) {
         bestEl.textContent = top.score.toLocaleString();
-        const r = DATA.getRank(top.score);
+        const r = DATA.getRank(top.score, modeId);
         rankEl.textContent = r.name;
         rankEl.className = `rank-crest ${r.cls}`;
       } else {
@@ -1838,10 +1882,12 @@
 
   function closeTowerPalette() {
     if (battle) battle.selectedPedId = null;
-    $('tower-palette').classList.add('hidden');
+    const paletteEl = $('tower-palette');
+    paletteEl.dataset.renderKey = '';
+    paletteEl.classList.add('hidden');
   }
 
-function renderTowerPalette() {
+  function renderTowerPalette() {
     if (!battle || battle.selectedPedId === null) return;
     const ped = battle.pedestals[battle.selectedPedId];
     if (!ped) {
@@ -1936,7 +1982,7 @@ function renderTowerPalette() {
         }
       }
 
-      const refund = Math.round(def.cost * 0.6);
+      const refund = Math.round(def.cost * 0.7);
       manageBox.innerHTML = `
         <div class="manage-summary">
           <div class="manage-info">
@@ -1947,7 +1993,7 @@ function renderTowerPalette() {
         </div>
         <div class="manage-actions">
           <button class="iron-btn volt sm" data-overcharge-ped="${ped.id}" ${canOvercharge ? '' : 'disabled'} type="button">${btnLabel}</button>
-          <button class="iron-btn danger sm" data-sell-ped="${ped.id}" type="button">こわす +${refund}</button>
+          <button class="iron-btn danger sm" data-sell-ped="${ped.id}" type="button">こわして たてかえ +${refund}</button>
         </div>
       `;
     }
@@ -2041,16 +2087,17 @@ function renderTowerPalette() {
   // ========================================================================
   function startBattle(modeId, fixedMapId) {
     unlockAudio();
-    const mode = DATA.MODES[modeId] || DATA.MODES.casual;
+    const safeModeId = DATA.MODES[modeId] ? modeId : 'casual';
+    const mode = DATA.MODES[safeModeId];
     let mapId = fixedMapId;
     if (!mapId) {
       if (mode.randomMap) mapId = DATA.MAPS[Math.floor(Math.random() * DATA.MAPS.length)].id;
-      else if (modeId === 'hard') mapId = 20;
+      else if (safeModeId === 'hard') mapId = 20;
       else mapId = 1;
     }
-    lastRunConfig = { modeId, mapId };
+    lastRunConfig = { modeId: safeModeId, mapId };
     const seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-    battle = createBattleState(modeId, mapId, save.equippedSkin, seed, null);
+    battle = createBattleState(safeModeId, mapId, save.equippedSkin, seed, null);
     prepareBattleScreen();
   }
 
@@ -2058,13 +2105,14 @@ function renderTowerPalette() {
     if (!replayData) return;
     unlockAudio();
     closeAllModals();
-    battle = createBattleState(replayData.modeId, replayData.mapId, replayData.skinId, replayData.seed, replayData);
+    const safeModeId = DATA.MODES[replayData.modeId] ? replayData.modeId : 'casual';
+    battle = createBattleState(safeModeId, replayData.mapId, replayData.skinId, replayData.seed, replayData);
     prepareBattleScreen();
   }
 
   function prepareBattleScreen() {
     $('hud-mode-tag').textContent = battle.mode.tag;
-    $('hud-map-name').textContent = battle.map.name;
+    $('hud-map-name').textContent = `${battle.map.name} (${battle.laneCount}L)`;
     $('overlay-pause').classList.add('hidden');
     $('hud-bottom').classList.toggle('hidden', battle.isReplay);
     $('hud-replay-bar').classList.toggle('hidden', !battle.isReplay);
@@ -2157,6 +2205,7 @@ function renderTowerPalette() {
   }
 
   function renderRankingModal() {
+    if (!DATA.MODES[activeRankTab]) activeRankTab = 'casual';
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.rankTab === activeRankTab);
     });
@@ -2169,14 +2218,14 @@ function renderTowerPalette() {
     container.innerHTML = list.map((row, idx) => {
       const map = DATA.getMap(row.mapId);
       const skin = DATA.getSkin(row.skinId);
-      const rObj = DATA.getRank(row.score);
+      const rObj = DATA.getRank(row.score, activeRankTab);
       return `
         <div class="rank-row">
           <div class="rank-pos">${idx + 1}</div>
           <div class="rank-info">
             <div class="rank-top">
               <span class="rank-score">${row.score.toLocaleString()}</span>
-              <span class="rarity-tag ${rObj.name === 'MAGNUS' ? 'UR' : (rObj.name === 'GOLD' || rObj.name === 'PLATINUM' ? 'SR' : 'R')}">${row.rank}</span>
+              <span class="rarity-tag ${rObj.name === 'MAGNUS' ? 'UR' : (rObj.name === 'GOLD' || rObj.name === 'PLATINUM' ? 'SR' : 'R')}">${rObj.name}</span>
             </div>
             <div class="rank-meta">${map.name} / ${skin.name}</div>
           </div>
@@ -2246,7 +2295,7 @@ function renderTowerPalette() {
 
   function findTappedPedestal(b, sx, sy) {
     let best = null;
-    let bestDist = 36;
+    let bestDist = 48;
     for (let i = 0; i < b.pedestals.length; i++) {
       const ped = b.pedestals[i];
       const p = RENDER.project(ped.x, ped.z, canvasW, canvasH);
@@ -2351,7 +2400,15 @@ function renderTowerPalette() {
   // ========================================================================
   // DOM EVENTS
   // ========================================================================
+  function hideRemovedScoreUi() {
+    document.querySelectorAll('[data-mode="score"], [data-rank-tab="score"]').forEach((el) => {
+      el.style.display = 'none';
+    });
+  }
+
   function bindEvents() {
+    hideRemovedScoreUi();
+
     const enterHome = () => {
       unlockAudio();
       SFX.tap();
